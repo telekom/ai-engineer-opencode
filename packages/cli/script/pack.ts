@@ -11,6 +11,7 @@ import path from "node:path"
 // the repository root. The release workflow signs the macOS and Windows packages and archives afterwards.
 const dir = path.resolve(import.meta.dir, "..")
 const root = path.join(dir, "dist")
+const readme = Bun.file(path.resolve(import.meta.dir, "../../../README.md"))
 process.chdir(dir)
 await mkdir(npmDir, { recursive: true })
 await mkdir(archiveDir, { recursive: true })
@@ -21,16 +22,16 @@ await packDistribution({
   command: "opencode",
   legacyCommand: "opencode2",
   binary: "opencode",
-  packagePrefix: "@opencode/cli-",
+  packagePrefix: "@telekom/opencode-cli-",
   archive: (target) => target.startsWith("linux-"),
 })
 if (existsSync(path.join(root, "node"))) {
   await packDistribution({
     root: path.join(root, "node"),
-    name: "@opencode/cli-node",
+    name: "@telekom/opencode-cli-node",
     command: "opencode2-node",
     binary: "opencode2-node",
-    packagePrefix: "@opencode/cli-node-",
+    packagePrefix: "@telekom/opencode-cli-node-",
     archive: () => true,
   })
 }
@@ -81,7 +82,7 @@ async function packDistribution(input: {
         scripts: { postinstall: "node ./postinstall.mjs" },
         version,
         license: pkg.license,
-        repository: { type: "git", url: "git+https://github.com/anomalyco/opencode.git" },
+        repository: { type: "git", url: "git+https://github.com/telekom/ai-engineer-opencode.git" },
         os: ["darwin", "linux", "win32"],
         cpu: ["arm64", "x64"],
         optionalDependencies: binaries,
@@ -91,7 +92,7 @@ async function packDistribution(input: {
     ),
   )
 
-  await Promise.all(Object.keys(binaries).map((name) => pack(`${input.root}/${name.replace("@opencode/", "")}`)))
+  await Promise.all(Object.keys(binaries).map((name) => pack(`${input.root}/${name.replace("@telekom/", "")}`)))
   await pack(`${input.root}/${input.name}`)
   await Promise.all(
     Object.keys(binaries)
@@ -99,7 +100,7 @@ async function packDistribution(input: {
       .filter(input.archive)
       .map((target) =>
         archive(
-          path.join(input.root, `${input.packagePrefix.replace("@opencode/", "")}${target}`, "bin"),
+          path.join(input.root, `${input.packagePrefix.replace("@telekom/", "")}${target}`, "bin"),
           target,
           input.binary,
         ),
@@ -109,6 +110,7 @@ async function packDistribution(input: {
 
 async function pack(directory: string) {
   if (process.platform !== "win32") await $`chmod -R 755 .`.cwd(directory)
+  await Bun.write(path.join(directory, "README.md"), readme)
   await $`bun pm pack --destination ${npmDir}`.cwd(directory)
 }
 
