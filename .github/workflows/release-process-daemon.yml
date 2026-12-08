@@ -1,21 +1,13 @@
 name: Process daemon release
 
 # Publishes the opencode-pty binaries and the @opencode/pty npm packages from packages/process-daemon.
-# Only process-daemon-v<version> tags publish; pull requests that touch the release pipeline build and pack
-# without publishing.
+# Only process-daemon-v<version> tags publish. AIE fork: upstream's pull_request trigger is removed on purpose so
+# upstream-release PRs do not run the build-and-pack matrix; keep it removed when merging upstream releases.
 
 on:
   push:
     tags:
       - "process-daemon-v*"
-  pull_request:
-    paths:
-      - .github/actions/prefetch-ghostty/**
-      - .github/workflows/release-process-daemon.yml
-      - packages/process-daemon/build.rs
-      - packages/process-daemon/ghostty-revision
-      - packages/process-daemon/npm/**
-      - packages/process-daemon/script/npm-packages.mjs
   workflow_dispatch:
 
 permissions:
