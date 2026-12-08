@@ -11,8 +11,13 @@
  *
  * The registry is whatever the .npmrc of the publishing step points at: GitHub Packages
  * (https://npm.pkg.github.com), npmjs.com, or a custom registry. The calling workflow step
- * writes the .npmrc (actions/setup-node with registry-url and scope: "@telekom") and exports
- * NODE_AUTH_TOKEN.
+ * writes the .npmrc (actions/setup-node with registry-url and scope: "@telekom").
+ *
+ * Auth on npmjs.com is npm trusted publishing (OIDC): the workflow holds
+ * `id-token: write`, and npm CLI (>= 11.5.1, Node >= 22.14) exchanges the OIDC token for
+ * short-lived publish credentials. Each published @telekom/* package needs
+ * the calling workflow configured as a Trusted Publisher on npmjs.com. GitHub Packages
+ * prereleases keep using NODE_AUTH_TOKEN (the repo's GITHUB_TOKEN).
  *
  * Required env:
  *   OPENCODE_VERSION  full version (e.g. 2.2.5-aie or 2.2.5)

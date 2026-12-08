@@ -23,6 +23,8 @@ on:
 permissions:
   contents: write
   packages: write
+  # Required for npm trusted publishing (OIDC) on npmjs.com releases.
+  id-token: write
 
 concurrency:
   group: aie-publish-${{ github.ref }}
@@ -111,12 +113,17 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: "@telekom"
 
+      # Authenticates via npm trusted publishing (OIDC): setup-node writes the
+      # registry npmrc entry and npm CLI exchanges the workflow's id-token for
+      # short-lived publish credentials. Requires each @telekom/* package to
+      # have this workflow configured as a Trusted Publisher on npmjs.com
+      # (org/user + repo + workflow filename "aie-package.yml", allow
+      # "npm publish").
       - name: Publish to npmjs.com
         if: startsWith(github.ref, 'refs/tags/') && (endsWith(github.ref, '-aie') || endsWith(github.ref, '-test'))
         env:
           OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
           OPENCODE_CHANNEL: ${{ steps.ver.outputs.channel }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_AN }}
         run: bun run packages/cli/script/publish-github-aie.ts
 
       - name: Publish to GitHub Packages
