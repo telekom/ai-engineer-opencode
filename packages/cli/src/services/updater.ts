@@ -1,7 +1,13 @@
 import { Global } from "@opencode/util/global"
 import { AppProcess } from "@opencode/util/process"
 import { EffectFlock } from "@opencode/util/effect-flock"
-import { OPENCODE_ARTIFACT, OPENCODE_CHANNEL, OPENCODE_LOCAL, OPENCODE_VERSION } from "../version"
+import {
+  OPENCODE_ARTIFACT,
+  OPENCODE_CHANNEL,
+  OPENCODE_DISTRIBUTION,
+  OPENCODE_LOCAL,
+  OPENCODE_VERSION,
+} from "../version"
 import { Context, Duration, Effect, FileSystem, Layer, Option, Ref, Schema } from "effect"
 import { ChildProcess } from "effect/process"
 import { parse, type ParseError } from "jsonc-parser"
@@ -71,6 +77,10 @@ const wingetArgs = [
   "--accept-source-agreements",
   "--disable-interactivity",
 ]
+
+// AIE builds are published only as @telekom packages, so they resolve releases from the registry alone:
+// the update service and the installer describe and deliver upstream packages instead.
+const aie = OPENCODE_DISTRIBUTION === "aie"
 
 function conciseDetail(input: string) {
   const lines = stripVTControlCharacters(input)
@@ -344,6 +354,15 @@ const make = Effect.gen(function* () {
         )
       return { package: installedPackage, version: parsed }
     }
+    if (aie)
+      return yield* Effect.fail(
+        new UpgradeError({
+          title: "Could not check for OpenCode updates",
+          detail:
+            "This copy was not installed as a @telekom package with a package manager, so the registry cannot resolve its latest version.",
+          retry: "Install it with a package manager, then run opencode upgrade again.",
+        }),
+      )
     const distribution = method === "brew" ? "homebrew" : "npm"
     // Homebrew Core builds its formula on its own schedule, so the tap release does not describe it.
     const core = method === "brew" && installedFormula === "opencode"
@@ -564,6 +583,15 @@ const make = Effect.gen(function* () {
           )
         }
         if (method === "curl") {
+          // The installer installs the upstream package, never the AIE distribution.
+          if (aie)
+            return yield* Effect.fail(
+              new UpgradeError({
+                title: "Could not download the OpenCode installer",
+                detail: "The installer installs the upstream project's package, not this installation's.",
+                retry: "Upgrade with the package manager that installed it, then run opencode upgrade again.",
+              }),
+            )
           const bash = yield* installerBash()
           yield* fs.makeDirectory(global.cache, { recursive: true })
           const directory = yield* temporaryDirectory("update-")
@@ -647,6 +675,11 @@ const make = Effect.gen(function* () {
     const policy = yield* readPolicy()
     if (policy === "disable") {
       yield* Effect.logInfo("update check skipped", { reason: "policy-disabled" })
+      return undefined
+    }
+    // Only the registry can resolve a release for an AIE build (see release), and only for a @telekom package.
+    if (aie && !installedPackage?.startsWith("@telekom/")) {
+      yield* Effect.logInfo("update check skipped", { reason: "aie-package-not-found" })
       return undefined
     }
 
