@@ -109,11 +109,13 @@ export function DialogIntegration(
   const dialog = useDialog()
   const theme = useTheme().surface("dialog")
   const location = currentLocation.ref ?? data.location.default()
-  // The MCP dialog signs its servers in through `integrationID`; the connect menu leaves them to it.
+  // The MCP dialog signs its servers in through `integrationID`; the connect menu leaves them to it. A well-known
+  // source is registered under its origin, an http(s) URL, and is signed in to with `opencode auth login <origin>`,
+  // so the menu leaves those out too.
   const integrations = createMemo(() =>
     integrationOptions(data.location.integration.list(location) ?? []).filter((integration) =>
       props.integrationID === undefined
-        ? integration.metadata?.source !== "mcp"
+        ? integration.metadata?.source !== "mcp" && !/^https?:\/\//.test(integration.id)
         : integration.id === props.integrationID,
     ),
   )

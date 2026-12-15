@@ -117,7 +117,9 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           models: {
             url: process.env.OPENCODE_MODELS_URL,
             file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
+            // AIE builds never contact models.opencode.ai: the server uses the catalog bundled at build time
+            // unless fetching is enabled explicitly, for example against an internal mirror.
+            fetch: truthy(process.env.OPENCODE_ENABLE_MODELS_FETCH),
           },
           config: {
             directory: process.env.OPENCODE_CONFIG_DIR,

@@ -7,7 +7,8 @@
  * packages/cli/script/pack.ts assembles the launcher and packs every package into dist/npm.
  * This script only publishes those tarballs: it validates the set, then runs `npm publish`
  * per tarball with the launcher last (global installs resolve optionalDependencies at
- * install time, so the platform packages must be visible first).
+ * install time, so the platform packages must be visible first). A package that fails to
+ * publish is retried a few times with a pause.
  *
  * The registry is whatever the .npmrc of the publishing step points at: GitHub Packages
  * (https://npm.pkg.github.com), npmjs.com, or a custom registry. The calling workflow step
@@ -91,16 +92,34 @@ async function published(name: string, version: string) {
   return (await $`npm view ${name}@${version} version`.nothrow()).exitCode === 0
 }
 
+// Publishing with provenance records each package in a public transparency log. 
+// npm retries only within a few seconds, so a failed package is tried again after a longer pause.
+const attempts = 4
+const pause = 60_000
+
 async function publish(item: { tarball: string; manifest: { name: string; version: string } }) {
+  const spec = `${item.manifest.name}@${item.manifest.version}`
   if (await published(item.manifest.name, item.manifest.version)) {
-    console.log(`already published ${item.manifest.name}@${item.manifest.version}`)
+    console.log(`already published ${spec}`)
     return
   }
-  await $`npm publish ${item.tarball} --access public --tag ${CHANNEL}`
-  console.log(`published ${item.manifest.name}@${item.manifest.version}`)
+  for (const attempt of Array.from({ length: attempts }, (_, index) => index + 1)) {
+    const result = await $`npm publish ${item.tarball} --access public --tag ${CHANNEL}`.nothrow()
+    if (result.exitCode === 0) {
+      console.log(`published ${spec}`)
+      return
+    }
+    console.error(result.stderr.toString().trim().split("\n").slice(-6).join("\n"))
+    if (attempt === attempts) throw new Error(`Could not publish ${spec} after ${attempts} attempts`)
+    console.log(`Publishing ${spec} failed (attempt ${attempt} of ${attempts}), retrying in ${pause / 1000} seconds`)
+    await Bun.sleep(pause)
+  }
 }
 
-await Promise.all(items.filter((item) => item.manifest.name !== LAUNCHER).map(publish))
+// Every platform package gets its turn even when another one fails, so one run reports all of them.
+const results = await Promise.allSettled(items.filter((item) => item.manifest.name !== LAUNCHER).map(publish))
+const failed = results.flatMap((result) => (result.status === "rejected" ? [String(result.reason)] : []))
+if (failed.length > 0) throw new Error(failed.join("\n"))
 await publish(launcher)
 
 console.log(`Published ${LAUNCHER}@${version} (tag: ${CHANNEL})`)

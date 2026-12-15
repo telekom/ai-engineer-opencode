@@ -46,6 +46,11 @@ jobs:
       - name: Setup Bun + install deps
         uses: ./.github/actions/setup-bun
 
+      # The builds never download the model catalog themselves (AIE builds must not contact
+      # opencode.ai), so each release bundles the catalog as of its build date.
+      - name: Fetch the models catalog to bundle into the builds
+        run: bun packages/core/script/update-models-snapshot.ts .cache/models-catalog/api.json
+
       - name: Resolve AIE version
         id: ver
         shell: bash
@@ -87,6 +92,7 @@ jobs:
         env:
           OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
           OPENCODE_CHANNEL: ${{ steps.ver.outputs.channel }}
+          OPENCODE_MODELS_SNAPSHOT: ${{ github.workspace }}/.cache/models-catalog/api.json
         working-directory: packages/cli
         run: bun run build
 
