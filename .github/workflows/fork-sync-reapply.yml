@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Deutsche Telekom AG
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Manual re-apply onto a pristine upstream tag from anomalyco/opencode.
+# Pins telekom/ai-engineer-fork-sync at a commit SHA. A branch is not a pin.
+# Force-pushes sync/<version>-aie on this fork and opens a draft PR. Creates no tags.
+# vX.Y.Z-aie stays manual.
+#
+# Repository secrets (Actions will not store values from this file):
+#   PROJECT_ACCESS_TOKEN  push the sync branch and open the draft PR
+#   AIE_API_KEY           LLM Hub credential
+#   LANGFUSE_PUBLIC_KEY
+#   LANGFUSE_SECRET_KEY
+# The runner must be able to reach https://llm-server.llmhub.t-systems.net
+# and https://llmops.telekom.de. FORK_SYNC_CHEAP_MODEL is a hub model id.
+name: Fork sync re-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      UPSTREAM_TAG:
+        description: Pristine upstream tag on anomalyco/opencode (for example v2.4.4)
+        required: true
+        type: string
+      AIE_REF:
+        description: Last shipped *-aie tag
+        required: true
+        type: string
+        default: v2.4.4-aie
+
+permissions:
+  contents: read
+
+jobs:
+  reapply:
+    uses: telekom/ai-engineer-fork-sync/.github/workflows/fork-sync.yml@e542f8bfe8df2528edebb06d48654a3a4f0f40b7
+    with:
+      upstream_tag: ${{ inputs.UPSTREAM_TAG }}
+      aie_ref: ${{ inputs.AIE_REF }}
+      job: reapply
+      fork_sync_upstream_repo: anomalyco/opencode
+      fork_sync_engine_repo: telekom/ai-engineer-fork-sync
+      fork_sync_engine_ref: e542f8bfe8df2528edebb06d48654a3a4f0f40b7
+      fork_sync_cheap_model: ai-engineer/GLM-5.3-Flash
+    secrets:
+      PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}

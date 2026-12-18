@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 Deutsche Telekom AG
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Advisory review of an existing sync/<version>-aie branch.
+# Posts the review and pushes approved security fixes. Does not tag a release.
+name: Fork sync review
+
+on:
+  workflow_dispatch:
+    inputs:
+      UPSTREAM_TAG:
+        description: Pristine upstream tag from anomalyco/opencode the sync was built from
+        required: true
+        type: string
+      AIE_REF:
+        description: Last shipped *-aie tag
+        required: true
+        type: string
+        default: v2.4.4-aie
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    uses: telekom/ai-engineer-fork-sync/.github/workflows/fork-sync.yml@e542f8bfe8df2528edebb06d48654a3a4f0f40b7
+    with:
+      upstream_tag: ${{ inputs.UPSTREAM_TAG }}
+      aie_ref: ${{ inputs.AIE_REF }}
+      job: review
+      fork_sync_upstream_repo: anomalyco/opencode
+      fork_sync_engine_repo: telekom/ai-engineer-fork-sync
+      fork_sync_engine_ref: e542f8bfe8df2528edebb06d48654a3a4f0f40b7
+      fork_sync_cheap_model: ai-engineer/GLM-5.3-Flash
+    secrets:
+      PROJECT_ACCESS_TOKEN: ${{ secrets.PROJECT_ACCESS_TOKEN }}
+      AIE_API_KEY: ${{ secrets.AIE_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
